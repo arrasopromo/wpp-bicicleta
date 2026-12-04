@@ -85,6 +85,8 @@
                background:var(--bg); font-size:13px; color:var(--sub); }
   .filtro-st .caret { font-size:9px; opacity:.7; }
   .filtro-st.on { color:var(--txt); }
+  .espera { color:#b7791f; font-weight:600; }
+  .espera.atrasada { color:#e53e3e; }
   #filtro-st-pop { left:0; right:auto; }
   .filtros .st-menu { align-self:flex-start; }
 
@@ -262,6 +264,7 @@
           <button class="chip" data-f="anuncio">Anúncio</button>
           <button class="chip" data-f="organico">Orgânico</button>
           <button class="chip" data-f="nao_lidas">Não lidas</button>
+          <button class="chip" data-f="sem_resposta">Sem resposta</button>
         </div>
         <div class="st-menu">
           <button type="button" class="filtro-st" id="filtro-st-btn"><span id="filtro-st-txt">Todos os status</span><span class="caret">▼</span></button>
@@ -342,6 +345,14 @@ $('#global').onclick = () => {
 };
 
 // ---------- lista ----------
+// Cliente esperando resposta: "esperando 3 h" (vermelho a partir de 1 h)
+function esperando(c) {
+  if (c.ultimo_autor !== 'cliente' || ['vendido', 'perdido'].includes(c.status)) return '';
+  const min = Math.floor((Date.now() - c.ultima_msg_em) / 60000);
+  if (min < 5) return '';
+  const t = min < 60 ? `${min} min` : min < 1440 ? `${Math.floor(min / 60)} h` : `${Math.floor(min / 1440)} d`;
+  return `<span class="espera ${min >= 60 ? 'atrasada' : ''}">esperando ${t}</span>`;
+}
 async function carregarLista() {
   const q = new URLSearchParams({ filtro: estado.filtro, q: estado.busca, status: estado.filtroStatus });
   const lista = await api('conversas?' + q);
@@ -351,7 +362,7 @@ async function carregarLista() {
     <button class="item ${c.jid === estado.jid ? 'sel' : ''}" data-jid="${esc(c.jid)}">
       <div class="linha"><span class="nome">${esc(nomeDe(c))}</span><span class="hora">${hora(c.ultima_msg_em)}</span></div>
       <div class="linha"><span class="previa">${esc(c.ultima_msg || '')}</span>${c.nao_lidas ? `<span class="naolidas">${c.nao_lidas}</span>` : ''}</div>
-      <div class="info">${statusHtml(c.status)} ${[origemHtml(c), pausado(c) ? 'pausado' : ''].filter(Boolean).join(' · ')}</div>
+      <div class="info">${statusHtml(c.status)} ${[origemHtml(c), pausado(c) ? 'pausado' : '', esperando(c)].filter(Boolean).join(' · ')}</div>
     </button>`).join('');
 }
 $('#itens').onclick = (e) => { const b = e.target.closest('.item'); if (b) abrir(b.dataset.jid); };

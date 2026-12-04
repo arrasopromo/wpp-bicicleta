@@ -127,12 +127,19 @@ export function listarConversas({ filtro = 'todas', busca = '', status = '' } = 
     args.push(Date.now());
   }
   if (filtro === 'nao_lidas') onde.push('nao_lidas > 0');
+  // Sem resposta: a última mensagem é do cliente (conversa não encerrada, últimos 30 dias)
+  if (filtro === 'sem_resposta') {
+    onde.push(`ultimo_autor = 'cliente' AND status NOT IN ('vendido', 'perdido') AND ultima_msg_em > ?`);
+    args.push(Date.now() - 30 * 86400_000);
+  }
   if (busca) {
     onde.push('(nome LIKE ? OR telefone LIKE ? OR anuncio_titulo LIKE ?)');
     args.push(`%${busca}%`, `%${busca}%`, `%${busca}%`);
   }
-  return db.prepare(`SELECT * FROM contatos ${onde.length ? `WHERE ${onde.join(' AND ')}` : ''}
-                     ORDER BY ultima_msg_em DESC LIMIT 300`).all(...args);
+  const ordem = filtro === 'sem_resposta' ? 'ultima_msg_em ASC' : 'ultima_msg_em DESC'; // quem espera há mais tempo primeiro
+  return db.prepare(`SELECT * FROM (SELECT c.*, (SELECT m.autor FROM mensagens m WHERE m.jid = c.jid ORDER BY m.id DESC LIMIT 1) AS ultimo_autor
+                     FROM contatos c) ${onde.length ? `WHERE ${onde.join(' AND ')}` : ''}
+                     ORDER BY ${ordem} LIMIT 300`).all(...args);
 }
 
 export const mensagemPorWaId = (waId) => db.prepare('SELECT * FROM mensagens WHERE wa_id = ?').get(waId);
