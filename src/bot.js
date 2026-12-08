@@ -270,7 +270,7 @@ export function criarBot({ catalogo, publicUrl }) {
         if (m.tipo === 'texto' || (m.tipo === 'audio' && m.texto)) return { role: 'user', content: m.texto }; // áudio já transcrito
         return { role: 'user', content: `(o cliente mandou um ${m.tipo}) ${m.texto || ''}`.trim() };
       }
-      if (m.tipo !== 'texto') return null;
+      if (m.tipo !== 'texto' || /^\s*(chamar_atendente|enviar_bike)/i.test(m.texto || '')) return null; // vazamento antigo
       return { role: 'assistant', content: m.texto };
     }).filter((m) => m && m.content);
     return { historico, enviadas: [...new Set(enviadas)] };
@@ -296,6 +296,12 @@ export function criarBot({ catalogo, publicUrl }) {
       } catch { /* não era JSON */ }
     }
     r.texto = r.texto.replace(/\{[^{}]*\}/g, '').trim();
+    // Ou escreve só o nome da ferramenta ("chamar_atendente") como texto: aciona e nunca manda pro cliente
+    if (/chamar_atendente/i.test(r.texto) && !r.acoes.some((a) => a.nome === 'chamar_atendente')) {
+      r.acoes.push({ nome: 'chamar_atendente', args: { motivo: 'IA pediu atendente' } });
+    }
+    r.texto = r.texto.replace(/[`*_]*\b(chamar_atendente|enviar_bike)\b[`*_()]*/gi, '').trim();
+    if (/^[\s.,:;()-]*$/.test(r.texto)) r.texto = '';
 
     let atendente = r.acoes.find((a) => a.nome === 'chamar_atendente');
     // Disse que vai chamar o atendente mas não acionou: aciona (senão a IA continuaria no chat).
