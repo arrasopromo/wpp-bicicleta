@@ -152,6 +152,7 @@
   .filtro-st svg { width:14px; height:14px; }
   .filtro-st.on { color:var(--txt); border-color:var(--acc); }
   #filtro-st-pop { left:auto; right:0; }
+  #filtro-or-pop { left:0; right:auto; min-width:170px; }
 
   /* ---------- lista de conversas ---------- */
   .itens { overflow-y:auto; flex:1; }
@@ -380,11 +381,15 @@
             <button class="chip ativo" data-f="todas">Todas</button>
             <button class="chip" data-f="nao_lidas">Não lidas</button>
             <button class="chip" data-f="sem_resposta">Sem resposta</button>
-            <button class="chip" data-f="anuncio">Anúncio</button>
-            <button class="chip" data-f="organico">Orgânico</button>
           </div>
           <div class="filtros-linha">
             <div class="espaco"></div>
+            <div class="st-menu">
+              <button type="button" class="filtro-st" id="filtro-or-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-7-7 18-2-8z"/></svg>
+                <span id="filtro-or-txt">Todas as origens</span><span class="caret">▼</span></button>
+              <div class="st-pop" id="filtro-or-pop" hidden></div>
+            </div>
             <div class="st-menu">
               <button type="button" class="filtro-st" id="filtro-st-btn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
@@ -518,14 +523,8 @@ async function carregarLista() {
 $('#itens').onclick = (e) => { const b = e.target.closest('.item'); if (b) abrir(b.dataset.jid); };
 $('#chips').onclick = (e) => {
   const b = e.target.closest('.chip'); if (!b) return;
-  const f = b.dataset.f;
-  // Anúncio/Orgânico somam com Não lidas/Sem resposta (ex.: Sem resposta + Anúncio)
-  if (f === 'anuncio' || f === 'organico') estado.origem = estado.origem === f ? '' : f;
-  else if (f === 'todas') { estado.filtro = 'todas'; estado.origem = ''; }
-  else estado.filtro = estado.filtro === f ? 'todas' : f;
-  $('#chips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('ativo',
-    x.dataset.f === estado.origem || x.dataset.f === estado.filtro && (estado.filtro !== 'todas' || !estado.origem)));
-  carregarLista();
+  $('#chips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('ativo', x === b));
+  estado.filtro = b.dataset.f; carregarLista();
 };
 // Filtro por status (soma com Todas/Anúncio/Orgânico/Não lidas)
 function montarFiltroStatus() {
@@ -536,13 +535,29 @@ function montarFiltroStatus() {
   btn.classList.toggle('on', !!estado.filtroStatus);
   $('#filtro-st-txt').innerHTML = estado.filtroStatus ? statusHtml(estado.filtroStatus) : 'Todos os status';
 }
-$('#filtro-st-btn').onclick = (e) => { e.stopPropagation(); $('#filtro-st-pop').hidden = !$('#filtro-st-pop').hidden; };
+$('#filtro-st-btn').onclick = (e) => { e.stopPropagation(); $('#filtro-or-pop').hidden = true; $('#filtro-st-pop').hidden = !$('#filtro-st-pop').hidden; };
 $('#filtro-st-pop').onclick = (e) => {
   const op = e.target.closest('.st-op'); if (!op) return;
   estado.filtroStatus = op.dataset.s;
   $('#filtro-st-pop').hidden = true;
   montarFiltroStatus(); carregarLista();
 };
+// Filtro por origem (soma com os chips e o status: ex. Sem resposta + Anúncio)
+const ORIGENS = [['', 'Todas as origens'], ['anuncio', 'Anúncio'], ['organico', 'Orgânico']];
+function montarFiltroOrigem() {
+  $('#filtro-or-pop').innerHTML = ORIGENS.map(([v, rot]) =>
+    `<button type="button" class="st-op" data-o="${v}">${rot}${v === (estado.origem || '') ? '<span class="ok">✓</span>' : ''}</button>`).join('');
+  $('#filtro-or-btn').classList.toggle('on', !!estado.origem);
+  $('#filtro-or-txt').textContent = ORIGENS.find(([v]) => v === (estado.origem || ''))[1];
+}
+$('#filtro-or-btn').onclick = (e) => { e.stopPropagation(); $('#filtro-st-pop').hidden = true; $('#filtro-or-pop').hidden = !$('#filtro-or-pop').hidden; };
+$('#filtro-or-pop').onclick = (e) => {
+  const op = e.target.closest('.st-op'); if (!op) return;
+  estado.origem = op.dataset.o;
+  $('#filtro-or-pop').hidden = true;
+  montarFiltroOrigem(); carregarLista();
+};
+montarFiltroOrigem();
 
 let tBusca;
 $('#busca').oninput = (e) => { clearTimeout(tBusca); tBusca = setTimeout(() => { estado.busca = e.target.value.trim(); carregarLista(); }, 250); };
