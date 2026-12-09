@@ -30,6 +30,7 @@ const RE = {
   adulto: /\b(adulto|adulta|adultos|pra mim|para mim|eu mesmo|eu mesma)\b/,
   ambos: /\b(as duas|os dois|ambas|ambos|as 2|os 2|dois modelos|duas opcoes|um de cada|uma de cada|masculina e (a )?feminina|feminina e (a )?masculina|menino e (uma )?menina|menina e (um )?menino|masculino e feminino|feminino e masculino)\b/,
   sim: /^(sim|s|quero|queria|gostei|gostei sim|isso|pode|pode ser|ok|claro|com certeza|tenho interesse|interessei|amei|top|show|perfeito|lindo|linda|bonito|bonita)\b/,
+  outros: /\b(outr[ao]s?|mais) (opc|opco|opcoes|opcao|modelo|modelos|cor|cores|bike|bikes|bicicleta)|\btem outr[ao]s?\b|\bso (tem )?(essa|esse)\b|\bso tem (ela|ele)\b|\bmais op/,
   nao: /^(nao|n|nem|mais ou menos|meh|achei feio|feio|feia)\b|nao gostei|nao curti/,
 };
 
@@ -45,7 +46,7 @@ export function entender(texto) {
   const r = { texto: t };
   if (!t) return r;
 
-  for (const k of ['atendente', 'preco', 'entrega', 'endereco', 'pagamento', 'manutencao', 'pecas', 'bicicleta', 'sim', 'nao']) {
+  for (const k of ['atendente', 'preco', 'entrega', 'endereco', 'pagamento', 'manutencao', 'pecas', 'bicicleta', 'sim', 'nao', 'outros']) {
     if (RE[k].test(t)) r[k] = true;
   }
 

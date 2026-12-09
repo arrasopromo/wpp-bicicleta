@@ -270,7 +270,7 @@ export function criarBot({ catalogo, publicUrl }) {
         if (m.tipo === 'texto' || (m.tipo === 'audio' && m.texto)) return { role: 'user', content: m.texto }; // áudio já transcrito
         return { role: 'user', content: `(o cliente mandou um ${m.tipo}) ${m.texto || ''}`.trim() };
       }
-      if (m.tipo !== 'texto' || /^\s*(chamar_atendente|enviar_bike)/i.test(m.texto || '')) return null; // vazamento antigo
+      if (m.tipo !== 'texto' || /^\s*(chamar_atendente|enviar_bike)\b/i.test(m.texto || '')) return null; // vazamento antigo
       return { role: 'assistant', content: m.texto };
     }).filter((m) => m && m.content);
     return { historico, enviadas: [...new Set(enviadas)] };
@@ -530,6 +530,8 @@ export function criarBot({ catalogo, publicUrl }) {
     // Respondeu "sim/gostei/quero" ao "Gostou desse(s) modelo(s)?": a equipe assume (sem reenviar nada)
     const pediuOutroTamanho = e.aro || e.idade != null || e.altura || e.estilo;
     if (c.etapa === 'gostou' && e.sim && !pediuOutroTamanho) return chamarAtendente(jid, c, config.interesse);
+    // "Tem outras opções?" depois de ver a bike: a equipe mostra os outros modelos (nunca responde "é essa que te mandei")
+    if (lerPerfil(c).viuPasta && e.outros && !pediuOutroTamanho) return chamarAtendente(jid, c, config.outrosModelos);
 
     // Com a IA ligada, ela conduz a conversa; as regras abaixo ficam de reserva
     if (iaAtiva() && await atenderComIA(jid, perfil, e)) return;
