@@ -88,6 +88,7 @@ async function apiCrm(req, res, caminho) {
       filtro: u.searchParams.get('filtro') || 'todas',
       busca: u.searchParams.get('q') || '',
       status: u.searchParams.get('status') || '',
+      origem: u.searchParams.get('origem') || '',
     }));
   }
 

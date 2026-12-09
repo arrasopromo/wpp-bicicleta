@@ -501,7 +501,7 @@ function esperando(c) {
   return `<span class="espera ${min >= 60 ? 'atrasada' : ''}">esperando ${t}</span>`;
 }
 async function carregarLista() {
-  const q = new URLSearchParams({ filtro: estado.filtro, q: estado.busca, status: estado.filtroStatus });
+  const q = new URLSearchParams({ filtro: estado.filtro, q: estado.busca, status: estado.filtroStatus, origem: estado.origem || '' });
   const lista = await api('conversas?' + q);
   const itens = $('#itens');
   if (!lista.length) { itens.innerHTML = '<div class="vazio">Nenhuma conversa.</div>'; return; }
@@ -518,8 +518,14 @@ async function carregarLista() {
 $('#itens').onclick = (e) => { const b = e.target.closest('.item'); if (b) abrir(b.dataset.jid); };
 $('#chips').onclick = (e) => {
   const b = e.target.closest('.chip'); if (!b) return;
-  $('#chips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('ativo', x === b));
-  estado.filtro = b.dataset.f; carregarLista();
+  const f = b.dataset.f;
+  // Anúncio/Orgânico somam com Não lidas/Sem resposta (ex.: Sem resposta + Anúncio)
+  if (f === 'anuncio' || f === 'organico') estado.origem = estado.origem === f ? '' : f;
+  else if (f === 'todas') { estado.filtro = 'todas'; estado.origem = ''; }
+  else estado.filtro = estado.filtro === f ? 'todas' : f;
+  $('#chips').querySelectorAll('.chip').forEach((x) => x.classList.toggle('ativo',
+    x.dataset.f === estado.origem || x.dataset.f === estado.filtro && (estado.filtro !== 'todas' || !estado.origem)));
+  carregarLista();
 };
 // Filtro por status (soma com Todas/Anúncio/Orgânico/Não lidas)
 function montarFiltroStatus() {

@@ -113,7 +113,7 @@ export function registrarEnviada({ waId, jid, autor, tipo, texto, midiaUrl, mime
 export const definirMidia = (waId, midiaUrl, mimetype) =>
   db.prepare('UPDATE mensagens SET midia_url = ?, mimetype = ? WHERE wa_id = ?').run(midiaUrl, mimetype, waId);
 
-export function listarConversas({ filtro = 'todas', busca = '', status = '' } = {}) {
+export function listarConversas({ filtro = 'todas', busca = '', status = '', origem = '' } = {}) {
   const onde = [];
   const args = [];
   if (status && STATUS.includes(status)) {
@@ -122,6 +122,7 @@ export function listarConversas({ filtro = 'todas', busca = '', status = '' } = 
   }
   if (filtro === 'anuncio') onde.push(`origem = 'anuncio'`);
   if (filtro === 'organico') onde.push(`origem = 'organico'`);
+  if (origem === 'anuncio' || origem === 'organico') onde.push(`origem = '${origem}'`); // soma com os outros filtros
   if (filtro === 'pausado') {
     onde.push('pausado_ate > ?');
     args.push(Date.now());
