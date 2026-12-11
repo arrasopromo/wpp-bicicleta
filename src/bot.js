@@ -245,8 +245,10 @@ export function criarBot({ catalogo, publicUrl }) {
     // Já mandou essa mesma bike: não repete foto e vídeo
     if (opcoes.length === 1 && opcoes[0].nome === perfil.viu) {
       const preco = (e.preco || e.pagamento) && config.precos[opcoes[0].pasta];
-      if (preco) await mandar(jid, config.valorDaBike(opcoes[0].nome, preco));
-      await mandar(jid, preco ? config.finalizar : config.mesmaBike);
+      // Sem pergunta de preço: nunca responde "é essa que te mandei" — a equipe assume
+      if (!preco) return chamarAtendente(jid, c, config.atendente);
+      await mandar(jid, config.valorDaBike(opcoes[0].nome, preco));
+      await mandar(jid, config.finalizar);
       return salvar(jid, 'gostou', perfil);
     }
 
@@ -367,8 +369,10 @@ export function criarBot({ catalogo, publicUrl }) {
       // Pediu de novo uma bike que já viu: se perguntou o valor, responde o preço dela
       const viu = lerPerfil(contato(jid));
       const preco = (e.preco || e.pagamento) && config.precos[viu.viuPasta];
-      if (preco) await mandar(jid, config.valorDaBike(viu.viu, preco));
-      await mandar(jid, preco ? config.gostou : config.mesmaBike);
+      // Sem pergunta de preço: nunca responde "é essa que te mandei" — a equipe assume
+      if (!preco) return chamarAtendente(jid, contato(jid), config.atendente).then(() => true);
+      await mandar(jid, config.valorDaBike(viu.viu, preco));
+      await mandar(jid, config.gostou);
     }
     if (bikes.length) await enviarVarias(jid, bikes, perfil);
     if (atendente) await chamarAtendente(jid, contato(jid), limpar(atendente.args.mensagem) || config.atendente);
