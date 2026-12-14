@@ -143,6 +143,10 @@ export function listarConversas({ filtro = 'todas', busca = '', status = '', ori
                      ORDER BY ${ordem} LIMIT 300`).all(...args);
 }
 
+// Aviso sonoro do painel: última mensagem recebida de cliente (o painel compara com a que já conhecia)
+export const ultimaDeCliente = () =>
+  db.prepare("SELECT COALESCE(MAX(id), 0) AS id FROM mensagens WHERE autor = 'cliente'").get().id;
+
 export const mensagemPorWaId = (waId) => db.prepare('SELECT * FROM mensagens WHERE wa_id = ?').get(waId);
 
 export const mensagensDe = (jid) =>

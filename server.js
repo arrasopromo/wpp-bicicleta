@@ -7,7 +7,7 @@ import { carregarCatalogo, mimeDe } from './src/catalogo.js';
 import { criarBot, enviarTextoComo, enviarArquivoComo } from './src/bot.js';
 import { DIR_RECEBIDOS, DIR_ENVIADOS, salvarUpload, servirArquivo } from './src/arquivos.js';
 import {
-  listarConversas, mensagensDe, contato, atualizarContato, ajuste, salvarAjuste, STATUS, PAUSA_MANUAL, atendenteRespondeu,
+  listarConversas, ultimaDeCliente, mensagensDe, contato, atualizarContato, ajuste, salvarAjuste, STATUS, PAUSA_MANUAL, atendenteRespondeu,
 } from './src/db.js';
 import { config } from './config.js';
 
@@ -81,6 +81,8 @@ async function apiCrm(req, res, caminho) {
       textos: { endereco: config.endereco }, // atalhos do painel (preenchem o campo de mensagem)
     });
   }
+
+  if (caminho === 'novidades') return json(res, { ultima: ultimaDeCliente() });
 
   if (caminho === 'conversas' && req.method === 'GET') {
     const u = new URL(req.url, 'http://x');

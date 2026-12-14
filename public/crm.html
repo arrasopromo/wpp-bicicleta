@@ -98,6 +98,9 @@
                    background:var(--ponto-on); border:2px solid var(--rail); }
   .global.off .ponto { background:var(--ponto-off); }
   #global-txt { display:none; }
+  .som .risco { display:none; }
+  .som.mudo { opacity:.6; }
+  .som.mudo .risco { display:block; }
   .tema .sol { display:none; }
   :root[data-theme="dark"] .tema .sol { display:block; }
   :root[data-theme="dark"] .tema .lua { display:none; }
@@ -304,7 +307,7 @@
             border-right:0; border-top:1px solid var(--borda); gap:0; }
     .marca, .espaco { display:none; }
     .abas { flex-direction:row; gap:0; display:contents; }
-    .aba, .r-btn { width:auto; height:auto; padding:6px 12px; border-radius:12px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; }
+    .aba, .r-btn { width:auto; height:auto; padding:6px 8px; border-radius:12px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; }
     .aba span, .r-btn .rot { display:block; }
     .aba.ativa { background:none; color:var(--acc); }
     .aba.ativa svg { background:var(--acc-suave); border-radius:999px; padding:2px 14px; width:52px; height:26px; }
@@ -357,6 +360,10 @@
     <button class="r-btn global" id="global" title="Liga/desliga a automação para todo mundo">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 13v1M15 13v1M2 13v3M22 13v3"/><circle cx="12" cy="3.5" r="1"/></svg>
       <span class="ponto"></span><span class="rot">Bot</span><span id="global-txt">…</span>
+    </button>
+    <button class="r-btn som" id="som" aria-label="Som de mensagem nova">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9zM10 20a2.2 2.2 0 0 0 4 0"/><path class="risco" d="M3 3l18 18"/></svg>
+      <span class="rot">Som</span>
     </button>
     <button class="r-btn tema" id="tema" title="Modo claro / escuro" aria-label="Alternar modo claro e escuro">
       <svg class="lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -971,6 +978,62 @@ $('#colunas').addEventListener('drop', async (e) => {
   await api('conversas/' + encodeURIComponent(jid) + '/status', { status: col.dataset.s });
   carregarFunil();
 });
+
+// ---------- som de mensagem nova ----------
+// O navegador só libera áudio depois de um clique/tecla na página
+let audio = null, ultimaCliente = null;
+const tituloPagina = document.title;
+let somLigado = true;
+try { somLigado = localStorage.getItem('crm-som') !== '0'; } catch {}
+function liberarAudio() {
+  audio ??= new (window.AudioContext || window.webkitAudioContext)();
+  return audio.state === 'running' ? Promise.resolve() : audio.resume();
+}
+function tocarAviso() {
+  if (!somLigado || audio?.state !== 'running') return;
+  for (const [freq, quando] of [[880, 0], [1175, 0.16]]) {
+    const t = audio.currentTime + quando, o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    o.connect(g).connect(audio.destination);
+    o.start(t); o.stop(t + 0.42);
+  }
+}
+function pintarSom() {
+  $('#som').classList.toggle('mudo', !somLigado);
+  $('#som').title = somLigado ? 'Som de mensagem nova: ligado' : 'Som de mensagem nova: desligado';
+}
+$('#som').onclick = async () => {
+  somLigado = !somLigado;
+  try { localStorage.setItem('crm-som', somLigado ? '1' : '0'); } catch {}
+  pintarSom();
+  if (somLigado) { await liberarAudio().catch(() => {}); tocarAviso(); } // amostra do som
+};
+for (const ev of ['click', 'keydown']) document.addEventListener(ev, () => liberarAudio().catch(() => {}));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = tituloPagina; });
+pintarSom();
+
+let checando = false;
+async function checarNovas() {
+  if (checando) return;
+  checando = true;
+  try {
+    const { ultima } = await api('novidades');
+    if (ultimaCliente !== null && ultima > ultimaCliente) {
+      tocarAviso();
+      if (document.hidden) document.title = '🔔 Mensagem nova · CRM';
+    }
+    ultimaCliente = ultima;
+  } finally { checando = false; }
+}
+checarNovas().catch(() => {});
+// Relógio num Worker: com a aba em segundo plano o navegador atrasa o setInterval comum em até 1 min
+try {
+  const relogioSom = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 4000)'], { type: 'text/javascript' })));
+  relogioSom.onmessage = () => checarNovas().catch(() => {});
+} catch { setInterval(() => checarNovas().catch(() => {}), 4000); }
 
 // ---------- atualização automática ----------
 carregarEstado().then(() => { montarFiltroStatus(); mostrarVisao(estado.visao); });
