@@ -197,6 +197,18 @@
   .btn.primario { background:var(--acc); border-color:var(--acc); color:#fff; }
   .btn.primario:hover { background:var(--acc-forte); }
   .btn:disabled { opacity:.6; }
+  #precos-dlg { border:none; border-radius:16px; padding:0; width:min(520px, 94vw); max-height:85vh; background:var(--card); color:var(--txt); box-shadow:var(--sombra); }
+  #precos-dlg::backdrop { background:rgba(11,20,26,.45); }
+  #precos-dlg .pd-topo { display:flex; align-items:center; gap:8px; padding:14px 16px; border-bottom:1px solid var(--borda); position:sticky; top:0; background:var(--card); }
+  #precos-dlg .pd-topo h3 { flex:1; margin:0; font-size:16px; }
+  #precos-dlg .pd-lista { padding:6px 16px 14px; }
+  #precos-dlg .pd-item { display:flex; gap:10px; align-items:flex-start; padding:10px 0; border-bottom:1px solid var(--borda); }
+  #precos-dlg .pd-item:last-child { border-bottom:none; }
+  #precos-dlg .pd-txt { flex:1; font-size:13.5px; line-height:1.4; }
+  #precos-dlg .pd-txt b { display:block; font-size:14px; margin-bottom:2px; }
+  #precos-dlg .pd-txt span { color:var(--sub); }
+  #precos-dlg .btn { padding:5px 12px; }
+  #precos-dlg .btn.ok { background:var(--acc-suave); color:var(--acc-suave-txt); border-color:transparent; }
 
   .msgs { flex:1; overflow-y:auto; padding:18px 7%; display:flex; flex-direction:column; gap:4px;
           background-color:var(--chat);
@@ -499,7 +511,7 @@ const statusHtml = (s) => `<span class="${classeStatus(s)}">${esc(s)}</span>`;
 // ---------- estado global ----------
 async function carregarEstado(corpo) {
   const e = await api('estado', corpo);
-  Object.assign(estado, { botAtivo: e.botAtivo, status: e.status, automacao: e.automacao, textos: e.textos ?? {} });
+  Object.assign(estado, { botAtivo: e.botAtivo, status: e.status, automacao: e.automacao, textos: e.textos ?? {}, precos: e.precos ?? [] });
   $('#global').classList.toggle('off', !e.botAtivo);
   $('#global-txt').textContent = e.botAtivo ? 'Automação ligada' : 'Automação pausada';
 }
@@ -614,6 +626,7 @@ function renderTopo(c) {
               `<button type="button" class="st-op" data-s="${esc(s)}">${statusHtml(s)}${s === c.status ? '<span class="ok">✓</span>' : ''}</button>`).join('')}</div>
           </div>
           <button type="button" class="btn" id="btn-endereco" title="Coloca o endereço e o horário no campo de mensagem (não envia)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Endereço</button>
+          <button type="button" class="btn" id="btn-precos" title="Mostra os preços de cada modelo para copiar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Preços</button>
           ${automacaoVale ? `<button class="btn ${p ? 'primario' : ''}" id="pausa" title="${p ? 'Reativa o bot; se o cliente ficou sem resposta, a IA responde agora' : 'O bot para de responder este cliente'}">${p ? 'Retomar bot' : 'Pausar bot'}</button>`
             : `<button class="btn primario" id="iniciar" title="Liga o bot para este cliente; se ele ficou sem resposta, a IA responde agora">Iniciar bot</button>`}
         </div>
@@ -740,6 +753,8 @@ function ligarTopo(c) {
     txt.focus();
     txt.setSelectionRange(txt.value.length, txt.value.length);
   };
+
+  $('#btn-precos').onclick = abrirPrecos;
 
   const iniciar = $('#iniciar');
   if (iniciar) iniciar.onclick = async () => {
@@ -1061,6 +1076,41 @@ try {
   const relogioSom = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 4000)'], { type: 'text/javascript' })));
   relogioSom.onmessage = () => checarNovas().catch(() => {});
 } catch { setInterval(() => checarNovas().catch(() => {}), 4000); }
+
+// ---------- modal de preços (copiar) ----------
+async function copiarTexto(texto, botao) {
+  try { await navigator.clipboard.writeText(texto); }
+  catch {
+    const t = document.createElement('textarea'); t.value = texto; document.body.appendChild(t);
+    t.select(); document.execCommand('copy'); t.remove();
+  }
+  const antes = botao.textContent;
+  botao.textContent = 'Copiado ✓'; botao.classList.add('ok');
+  setTimeout(() => { botao.textContent = antes; botao.classList.remove('ok'); }, 1500);
+}
+function abrirPrecos() {
+  let dlg = $('#precos-dlg');
+  if (!dlg) {
+    dlg = document.createElement('dialog'); dlg.id = 'precos-dlg'; document.body.appendChild(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // clique fora fecha
+  }
+  const lista = estado.precos || [];
+  const limpo = (t) => esc(t).replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
+  dlg.innerHTML = `
+    <div class="pd-topo"><h3>Preços</h3>
+      <button type="button" class="btn" data-tudo>Copiar todos</button>
+      <button type="button" class="btn" data-fechar title="Fechar">✕</button></div>
+    <div class="pd-lista">${lista.length ? lista.map((p, i) => `
+      <div class="pd-item"><div class="pd-txt"><b>${esc(p.nome)}</b><span>${limpo(p.texto)}</span></div>
+        <button type="button" class="btn" data-i="${i}">Copiar</button></div>`).join('') : '<p>Nenhum preço cadastrado.</p>'}</div>`;
+  dlg.onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-fechar')) return dlg.close();
+    if (b.hasAttribute('data-tudo')) return copiarTexto(lista.map((p) => p.texto).join('\n\n'), b);
+    if (b.dataset.i) copiarTexto(lista[+b.dataset.i].texto, b);
+  };
+  dlg.showModal();
+}
 
 // ---------- atualização automática ----------
 carregarEstado().then(() => { montarFiltroStatus(); mostrarVisao(estado.visao); });

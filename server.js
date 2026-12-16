@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { createReadStream, readFileSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { carregarCatalogo, mimeDe } from './src/catalogo.js';
+import { carregarCatalogo, mimeDe, nomeBonito } from './src/catalogo.js';
 import { criarBot, enviarTextoComo, enviarArquivoComo } from './src/bot.js';
 import { DIR_RECEBIDOS, DIR_ENVIADOS, salvarUpload, servirArquivo } from './src/arquivos.js';
 import {
@@ -79,6 +79,8 @@ async function apiCrm(req, res, caminho) {
     return json(res, {
       botAtivo: ajuste('bot_ativo', '1') === '1', automacao: config.automacao, status: STATUS,
       textos: { endereco: config.endereco }, // atalhos do painel (preenchem o campo de mensagem)
+      precos: Object.entries(config.precos).map(([pasta, preco]) =>
+        ({ nome: nomeBonito(pasta), texto: config.valorDaBike(nomeBonito(pasta), preco) })),
     });
   }
 

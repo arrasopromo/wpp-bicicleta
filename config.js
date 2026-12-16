@@ -109,6 +109,7 @@ export const config = {
     'Aro26 fem': 'com marcha, a partir de *R$ 719,00*, em até 6x',
     'Aro26 masc': 'com marcha, a partir de *R$ 719,00*, em até 6x',
     'Aro26 free ride': 'a partir de *R$ 1.490,00* (Vorax, preta ou roxa), e a Viking *R$ 2.390,00*, em até 10x',
+    'Aro29': 'a partir de *R$ 1.390,00*, em até 10x sem juros',
   },
   valorDaBike: (nome, preco) => `A *${nome}* sai ${preco}.`,
   finalizar: 'Gostou desse modelo?',
